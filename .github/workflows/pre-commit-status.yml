@@ -15,10 +15,7 @@ permissions:
 
 jobs:
   status:
-    # Same-repo PRs publish their status in pre-commit.yml.
-    if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name != github.repository
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       # Never check out or run PR code here: this job has a write token.
@@ -28,6 +25,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
@@ -40,7 +38,7 @@ jobs:
           esac
 
           # A fork PR runs its own copy of the workflow, so check that it did not change it.
-          if [ "$state" = success ]; then
+          if [ "$state" = success ] && [ "$HEAD_REPO" != "$REPO" ]; then
             pr=$(gh api "repos/$REPO/pulls?state=open&head=$HEAD_OWNER:$HEAD_BRANCH" \
               --jq "map(select(.head.sha == \"$HEAD_SHA\")) | .[0].number // empty")
             if [ -z "$pr" ]; then
